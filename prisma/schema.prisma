@@ -1,0 +1,75 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Domain {
+  id                 String   @id @default(cuid())
+  domain             String   @unique
+  smtpHost           String
+  smtpPort           Int
+  smtpUser           String
+  smtpPassword       String   // Encrypted
+  imapHost           String
+  imapPort           Int
+  imapUser           String
+  imapPassword       String   // Encrypted
+  fromName           String
+  fromEmail          String
+  dailyLimit         Int      @default(50)
+  isActive           Boolean  @default(true)
+  sentTodayCount     Int      @default(0)
+  lastResetDate      DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  sentLogs           WarmupLog[] @relation("FromDomain")
+  receivedLogs       WarmupLog[] @relation("ToDomain")
+
+  @@index([isActive])
+  @@index([createdAt])
+}
+
+model WarmupLog {
+  id                 String   @id @default(cuid())
+  fromDomainId       String
+  fromDomain         Domain   @relation("FromDomain", fields: [fromDomainId], references: [id], onDelete: Cascade)
+
+  toDomainId         String
+  toDomain           Domain   @relation("ToDomain", fields: [toDomainId], references: [id], onDelete: Cascade)
+
+  toEmail            String
+  subject            String
+  body               String
+  sentAt             DateTime @default(now())
+  status             String   @default("pending") // pending, sent, failed, replied
+  errorMessage       String?
+  repliedAt          DateTime?
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([fromDomainId])
+  @@index([toDomainId])
+  @@index([status])
+  @@index([sentAt])
+  @@index([createdAt])
+}
+
+model WarmupConfig {
+  id                 String   @id @default(cuid())
+  key                String   @unique
+  value              String
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([key])
+}
